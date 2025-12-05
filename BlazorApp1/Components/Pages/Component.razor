@@ -1,0 +1,81 @@
+﻿@page "/quotes"
+@rendermode InteractiveServer
+@inject IConfiguration config
+
+<InputFile OnChange="@handleFileUpload" accept= ".csv" />
+
+@if (isError){
+    <p>@err</p>
+}
+else{
+    <>file uploaded</>
+}
+@if (info2!=null)
+{   
+    @foreach (var i in info2)
+    {
+        <div class="flex-row">
+            <p>@i.manufacturer</p>
+            <p>@i.description</p>
+            <p>@i.partno</p>
+            <p>@i.price</p>
+        </div>
+    }
+}
+
+@code {
+    private List<IBrowserFile> loadedfiles = [];
+    private long maxfilesize = 1024 * 1024 * 3;
+    private bool isError=false;
+    private string err;
+    private int fileSize= 0;
+    private List<string> errorList;
+    public class QuoteInfo
+    {
+        public string manufacturer { get; set; }
+        public string description { get; set; }
+        public string partno { get; set; }
+        public string price { get; set; }
+    }
+    private List<QuoteInfo> info2 = new();
+    async void handleFileUpload(InputFileChangeEventArgs e){
+        try {
+            if (e.File.Size > maxfilesize)
+            {
+                errorList.Add("File size is too great");
+            }
+            string newFileName = Path.ChangeExtension(Path.GetRandomFileName(),Path.GetExtension(e.File.Name));
+            string filepath = Path.Combine(config.GetValue<string>("FileStorage")!, newFileName);
+            await using FileStream fileStream = new FileStream(filepath, FileMode.Create);
+            await e.File.OpenReadStream(maxfilesize).CopyToAsync(fileStream);
+            info2 = readingTheFile(filepath);
+        }
+        catch(Exception error)
+        {
+            err = error.Message;
+        }
+
+        List<QuoteInfo> readingTheFile(string filepath)
+        {
+
+            List<QuoteInfo> arr = new();
+              using StreamReader sr = new StreamReader(filepath);
+            {
+                string i;
+                string[] fileline;
+                QuoteInfo info = new QuoteInfo();
+                while ((i = sr.ReadLine()) != null)
+                {
+                    fileline = i.Split(',');
+                    info.manufacturer = fileline[0];
+                    info.description = fileline[1];
+                    info.partno = fileline[2];
+                    info.price = fileline[3];
+                    arr.Add(info);
+                }
+            }
+            return arr;
+            }
+        }
+        //var stream = e.File.OpenReadStream(maxfilesize);
+    }
